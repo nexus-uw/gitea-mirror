@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { NoAutofillInput } from "./NoAutofillInput";
 import {
   Select,
   SelectContent,
@@ -245,10 +246,9 @@ export function NotificationSettings({
                     ) : undefined
                   }
                 >
-                  <Input
+                  <NoAutofillInput
                     id="ntfy-token"
                     type="password"
-                    autoComplete="new-password"
                     placeholder={secretPlaceholder(notificationConfig.ntfy?.hasToken, "tk_...")}
                     value={notificationConfig.ntfy?.token || ""}
                     onChange={(e) =>
@@ -330,7 +330,7 @@ export function NotificationSettings({
                   required
                   helper="The Apprise API configuration token or key"
                 >
-                  <Input
+                  <NoAutofillInput
                     id="apprise-token"
                     placeholder={secretPlaceholder(notificationConfig.apprise?.hasToken, "gitea-mirror")}
                     value={notificationConfig.apprise?.token || ""}
@@ -403,10 +403,9 @@ export function NotificationSettings({
                   required
                   helper="Create an application in Gotify and paste its token here"
                 >
-                  <Input
+                  <NoAutofillInput
                     id="gotify-token"
                     type="password"
-                    autoComplete="new-password"
                     placeholder={secretPlaceholder(notificationConfig.gotify?.hasToken, "A1b2C3d4...")}
                     value={notificationConfig.gotify?.token || ""}
                     onChange={(e) =>
@@ -495,10 +494,9 @@ export function NotificationSettings({
                     ) : undefined
                   }
                 >
-                  <Input
+                  <NoAutofillInput
                     id="webhook-secret"
                     type="password"
-                    autoComplete="new-password"
                     placeholder={secretPlaceholder(notificationConfig.webhook?.hasSecret, "whsec_...")}
                     value={notificationConfig.webhook?.secret || ""}
                     onChange={(e) =>

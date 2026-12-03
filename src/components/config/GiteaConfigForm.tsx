@@ -31,6 +31,7 @@ import { OrganizationStrategy } from "./OrganizationStrategy";
 import { OrganizationConfiguration } from "./OrganizationConfiguration";
 import { MirrorPlacementFooter } from "./MirrorPlacement";
 import { Input } from "../ui/input";
+import { NoAutofillInput } from "./NoAutofillInput";
 import { Label } from "../ui/label";
 import {
   SettingsCard,
@@ -367,11 +368,10 @@ export function GiteaConfigForm({ config, setConfig, onAutoSave, isAutoSaving, g
             >
               {isPushTarget ? "Account" : "Username"}
             </Label>
-            <Input
+            <NoAutofillInput
               id="gitea-username"
               name="username"
               type="text"
-              autoComplete="off"
               value={config.username}
               onChange={handleChange}
               placeholder={`Your ${providerLabel} username`}
@@ -441,11 +441,10 @@ export function GiteaConfigForm({ config, setConfig, onAutoSave, isAutoSaving, g
             >
               Access token
             </Label>
-            <Input
+            <NoAutofillInput
               id="gitea-token"
               name="token"
               type="password"
-              autoComplete="new-password"
               value={config.token}
               onChange={handleChange}
               placeholder={

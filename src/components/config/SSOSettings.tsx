@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NoAutofillInput } from './NoAutofillInput';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -482,10 +483,9 @@ export function SSOSettings() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="clientSecret">Client Secret</Label>
-                      <Input
+                      <NoAutofillInput
                         id="clientSecret"
                         type="password"
-                        autoComplete="new-password"
                         placeholder={editingProvider ? "Leave blank to keep the current secret" : ""}
                         value={providerForm.clientSecret}
                         onChange={e => setProviderForm(prev => ({ ...prev, clientSecret: e.target.value }))}

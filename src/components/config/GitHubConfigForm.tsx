@@ -11,6 +11,7 @@ import type {
   ConfigLockState,
 } from "@/types/config";
 import { Input } from "../ui/input";
+import { NoAutofillInput } from "./NoAutofillInput";
 import { Label } from "../ui/label";
 import { toast } from "sonner";
 import {
@@ -381,11 +382,10 @@ export function GitHubConfigForm({
             >
               Username
             </Label>
-            <Input
+            <NoAutofillInput
               id="github-username"
               name="username"
               type="text"
-              autoComplete="off"
               value={config.username}
               onChange={handleChange}
               placeholder={providerMeta.usernamePlaceholder}
@@ -400,11 +400,10 @@ export function GitHubConfigForm({
             >
               Personal access token
             </Label>
-            <Input
+            <NoAutofillInput
               id="github-token"
               name="token"
               type="password"
-              autoComplete="new-password"
               value={config.token}
               onChange={handleChange}
               placeholder={providerMeta.tokenPlaceholder}
