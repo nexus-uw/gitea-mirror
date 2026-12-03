@@ -299,6 +299,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
         .set(updateFields)
         .where(eq(configs.id, existingConfig.id));
 
+      await propagateSavedSourceToken(userId, githubConfig?.token);
+
       return new Response(
         JSON.stringify({
           success: true,
@@ -353,6 +355,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
     await db.insert(configs).values(insertValues);
 
+    await propagateSavedSourceToken(userId, githubConfig?.token);
+
     return new Response(
       JSON.stringify({
         success: true,
@@ -368,6 +372,31 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return createSecureErrorResponse(error, "config save", 500);
   }
 };
+
+/**
+ * A token typed into the configuration is stored on githubConfig. Pull
+ * mirrors authenticate with the source row, and Gitea keeps the token it was
+ * given when the mirror was created. Copy a newly saved token onto the
+ * primary source, which hands it to that source's existing mirrors. A failure
+ * here must not fail the save: the token is already stored, and the next sync
+ * tries again.
+ */
+async function propagateSavedSourceToken(userId: string, rawToken: unknown): Promise<void> {
+  if (typeof rawToken !== "string" || !rawToken.trim()) return;
+  try {
+    const { ensureSourcesFromConfig, adoptConfigSourceToken, settleSourceTokenHandovers } = await import(
+      "@/lib/sources"
+    );
+    const created = await ensureSourcesFromConfig(userId, { tokenReplaced: true });
+    if (!created) await adoptConfigSourceToken(userId, rawToken);
+    await settleSourceTokenHandovers();
+  } catch (error) {
+    console.error(
+      "[Config] Could not give the saved token to existing mirrors:",
+      error instanceof Error ? error.message : error
+    );
+  }
+}
 
 export const GET: APIRoute = async ({ request, locals }) => {
   try {

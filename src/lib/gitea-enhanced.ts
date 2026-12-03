@@ -606,7 +606,37 @@ export async function syncGiteaRepoEnhanced({
     // Metadata and force-push detection talk to the repository's own source,
     // so the user's sources are loaded once and this repository's row drives
     // every GitHub client below.
-    const sources = config.userId ? await listSources(config.userId) : [];
+    let sources = config.userId ? await listSources(config.userId) : [];
+    // A token saved on the configuration page lands in githubConfig and not
+    // on the source. Pull mirrors keep the source token they were given, so
+    // copy a newer configuration token onto the source (and its mirrors)
+    // before this sync pulls.
+    const configToken = decryptedConfig.githubConfig?.token?.trim() ?? "";
+    if (config.userId && configToken) {
+      try {
+        const { adoptConfigSourceToken } = await import("@/lib/sources");
+        if (typeof adoptConfigSourceToken === "function") {
+          const adopted = await adoptConfigSourceToken(config.userId, configToken);
+          if (adopted) {
+            sources = await listSources(config.userId);
+            if (repository.id) {
+              const [fresh] = await db
+                .select({ mirrorTokenSetAt: repositories.mirrorTokenSetAt })
+                .from(repositories)
+                .where(eq(repositories.id, repository.id))
+                .limit(1);
+              if (fresh) repository.mirrorTokenSetAt = fresh.mirrorTokenSetAt;
+            }
+          }
+        }
+      } catch (error) {
+        console.warn(
+          `[Sync] Could not apply the token saved in the configuration before syncing ${repository.name}: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    }
     const repoSource = findSourceForRepository(repository, sources);
     const repoUsesGitHubApp = repoSource ? isGitHubAppSource(repoSource) : false;
     const repoSourceToken = repoSource ? await sourceAccessToken(repoSource) : "";

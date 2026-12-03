@@ -211,6 +211,43 @@ describe.skipIf(!isolated)("handing a replaced source token to the pull mirrors"
     expect(tokenVersion(current)).toBe(replacedAt.getTime());
   });
 
+  test("a mirror with no source id still gets the token when the host is this source's", async () => {
+    seedConfig();
+    seedSource();
+    const dangling = seedRepo("dangling", { sourceId: null });
+    seedRepo("other-host", { sourceId: null, sourceProvider: "gitlab", sourceUrl: "https://gitlab.com" });
+
+    const result = await handover.handOverSourceToken({ userId: "user-1", sourceId: "src-1" });
+
+    expect(result).toEqual({ updated: 1, failed: 0 });
+    expect(destination.patches.map((patch) => patch.url)).toEqual([`${GITEA}/api/v1/repos/mirrors/dangling`]);
+    expect(tokenVersion(dangling)).toBe(replacedAt.getTime());
+  });
+
+  test("a token saved in the configuration replaces the source token and reaches existing mirrors", async () => {
+    seedConfig();
+    seedSource({ token: encrypt("ghp_old"), tokenChangedAt: null });
+    const old = seedRepo("old", { mirrorTokenSetAt: added });
+
+    const changed = await sources.adoptConfigSourceToken("user-1", "ghp_new");
+
+    expect(changed).toBe(true);
+    expect(destination.patches).toHaveLength(1);
+    expect(destination.patches[0].body).toEqual({ mirror_username: "octocat", mirror_token: "ghp_new" });
+    expect(tokenVersion(old)).not.toBeNull();
+    const [row] = db.select().from(schema.sources).all();
+    expect(row.tokenChangedAt).not.toBeNull();
+  });
+
+  test("saving the token the source already holds does not touch its mirrors", async () => {
+    seedConfig();
+    seedSource({ token: encrypt("ghp_same"), tokenChangedAt: null });
+    seedRepo("old", { mirrorTokenSetAt: added });
+
+    expect(await sources.adoptConfigSourceToken("user-1", "ghp_same")).toBe(false);
+    expect(destination.patches).toEqual([]);
+  });
+
   test("mirrors of other sources, on another destination, or not mirrored yet are left alone", async () => {
     seedConfig();
     seedSource();

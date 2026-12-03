@@ -29,7 +29,13 @@ import {
   replaceMirrorCredentials,
 } from "@/lib/gitea-mirror-credentials";
 import { HttpError } from "@/lib/http-client";
-import { decryptSourceToken, isGitHubAppSource, type SourceRecord } from "@/lib/sources";
+import {
+  decryptSourceToken,
+  findSourceForRepository,
+  isGitHubAppSource,
+  listSources,
+  type SourceRecord,
+} from "@/lib/sources";
 import { decryptConfigTokens } from "@/lib/utils/config-encryption";
 import { processInParallel } from "@/lib/utils/concurrency";
 import { withKeyedLock } from "@/lib/utils/keyed-mutex";
@@ -49,7 +55,13 @@ export interface TokenHandoverResult {
   skipped?: "no-source" | "github-app" | "no-token" | "no-destination" | "push-target" | "unsupported";
 }
 
-/** Rows of `source` whose mirror holds an older or unknown token. */
+/**
+ * Pull mirrors of `source` that still hold an older or unknown token.
+ * A row belongs to the source when its sourceId says so, and also when it
+ * has no source (or a source that is gone) but its host matches: those were
+ * imported before sources were recorded, and a sync already treats them as
+ * this source's. A row another source still owns is left alone.
+ */
 async function mirrorsNeedingToken(userId: string, source: SourceRecord, config: Partial<Config>) {
   const rows = await db
     .select({
@@ -58,20 +70,19 @@ async function mirrorsNeedingToken(userId: string, source: SourceRecord, config:
       owner: repositories.owner,
       mirroredLocation: repositories.mirroredLocation,
       mirrorTokenSetAt: repositories.mirrorTokenSetAt,
+      sourceId: repositories.sourceId,
+      sourceProvider: repositories.sourceProvider,
+      sourceUrl: repositories.sourceUrl,
       destinationProvider: repositories.destinationProvider,
       destinationUrl: repositories.destinationUrl,
     })
     .from(repositories)
-    .where(
-      and(
-        eq(repositories.userId, userId),
-        eq(repositories.sourceId, source.id),
-        ne(repositories.mirroredLocation, "")
-      )
-    );
+    .where(and(eq(repositories.userId, userId), ne(repositories.mirroredLocation, "")));
+  const ownedBy = await listSources(userId);
   const destination = resolveDestinationIdentity(config);
   return rows.filter(
     (row) =>
+      findSourceForRepository(row, ownedBy)?.id === source.id &&
       mirrorNeedsCurrentToken(row, source) &&
       // The configured Gitea token must not be sent to another host.
       isRepositoryOnConfiguredDestination(row, destination)
