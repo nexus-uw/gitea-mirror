@@ -222,6 +222,19 @@ describe.skipIf(!isChild)("write-only tokens", () => {
     expect(row.notificationConfig.ntfy).not.toHaveProperty("hasToken");
   });
 
+  test("a new source token is copied onto the source", async () => {
+    const { body } = await getConfig();
+    const response = await postConfig(
+      saveBody(body, { githubConfig: { ...body.githubConfig, token: "ghp_rotated" } })
+    );
+    expect(response.status).toBe(200);
+    expect(decrypt(storedRow().githubConfig.token)).toBe("ghp_rotated");
+
+    const [source] = db.select().from(sources).all();
+    expect(decrypt(source.token)).toBe("ghp_rotated");
+    expect(source.tokenChangedAt).not.toBeNull();
+  });
+
   test("a new destination token replaces the saved one", async () => {
     const { body } = await getConfig();
     const response = await postConfig(saveBody(body, { giteaConfig: { ...body.giteaConfig, token: "gitea_new" } }));

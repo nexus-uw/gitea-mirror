@@ -447,16 +447,58 @@ export async function syncPrimarySourceToConfig(userId: string): Promise<void> {
 }
 
 /**
+ * The configuration blob can hold a source token the sources table does not.
+ * `POST /api/config` writes `githubConfig.token` on its own, and pull mirrors
+ * authenticate with the source row, so a token saved only there never reaches
+ * them. When `token` is a different value, it replaces the primary source's
+ * token, which hands it to that source's existing mirrors. Returns true when
+ * the source token was replaced. A GitHub App credential is left untouched:
+ * those mirrors already get a fresh installation token before every sync.
+ */
+export async function adoptConfigSourceToken(userId: string, token: string): Promise<boolean> {
+  const next = token.trim();
+  if (!next || isGitHubAppCredential(next)) return false;
+  const primary = primarySource(await listSources(userId));
+  if (!primary || !replacesSourceToken(primary.token, next)) return false;
+  console.log(
+    `[Sources] The token saved in the configuration replaced the token of ${primary.name}; giving it to existing mirrors`
+  );
+  // The configuration row was just written with this token. Update the source
+  // in place and do not copy it back: updateSource would rewrite the
+  // configuration's other connection fields from the source.
+  const { db } = await import("@/lib/db");
+  await db
+    .update(sources)
+    .set({
+      token: encrypt(next),
+      tokenChangedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(sources.id, primary.id), eq(sources.userId, userId)));
+  startTokenHandover(userId, primary.id);
+  await settleSourceTokenHandovers();
+  return true;
+}
+
+/**
  * Idempotent bootstrap for configs written outside the sources API: when a
  * user has no source rows but their config carries connection fields
  * (POST /api/config from scripts, seed data), seed the first source row from
  * them so discovery and the scheduler find something to iterate. Mirrors the
  * 0019 migration: the token is copied encrypted as-is and the provider is
  * normalized (config blobs may still hold "forgejo"/"codeberg").
+ *
+ * `tokenReplaced` marks a token the caller just saved. The new source then
+ * counts as a token change, so mirrors it takes over get that token where the
+ * destination allows it. A plain bootstrap does not: the copied token may be
+ * the one those mirrors were created with.
  */
-export async function ensureSourcesFromConfig(userId: string): Promise<void> {
+export async function ensureSourcesFromConfig(
+  userId: string,
+  options?: { tokenReplaced?: boolean }
+): Promise<boolean> {
   const existing = await listSources(userId);
-  if (existing.length > 0) return;
+  if (existing.length > 0) return false;
 
   const { db, configs } = await import("@/lib/db");
   const [config] = await db
@@ -465,16 +507,17 @@ export async function ensureSourcesFromConfig(userId: string): Promise<void> {
     .where(eq(configs.userId, userId))
     .orderBy(sql`${configs.isActive} desc`, sql`${configs.updatedAt} desc`)
     .limit(1);
-  if (!config) return;
+  if (!config) return false;
 
   const github = config.githubConfig;
   const username = (github?.owner ?? "").trim();
   const token = (github?.token ?? "").trim();
-  if (!username && !token) return;
+  if (!username && !token) return false;
 
   const provider = normalizeSourceProviderKind(github?.provider);
   const url = normalizeSourceUrl(github?.url, provider);
   const sourceId = uuidv4();
+  const tokenReplaced = options?.tokenReplaced === true && !!token;
   await db.insert(sources).values({
     id: sourceId,
     userId,
@@ -483,9 +526,13 @@ export async function ensureSourcesFromConfig(userId: string): Promise<void> {
     url,
     username,
     token: token || null,
+    // Mirrors this source takes over were made with another token.
+    tokenChangedAt: tokenReplaced ? new Date() : null,
     enabled: true,
   });
   await relinkRepositoriesToSource(userId, sourceId, provider, url);
+  if (tokenReplaced) startTokenHandover(userId, sourceId);
+  return true;
 }
 
 /**

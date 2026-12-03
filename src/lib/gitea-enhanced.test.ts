@@ -79,6 +79,8 @@ mock.module("@/lib/utils/config-encryption", () => ({
 // The sync path resolves the GitHub client from the repository's own source
 // row. One GitHub source mirrors the pre-multi-source fixtures (same token,
 // same account), with the real provider+host matching semantics.
+const adoptConfigSourceToken = mock(async () => false);
+
 const sourceRows = [
   {
     id: "source-1",
@@ -119,6 +121,7 @@ mock.module("@/lib/sources", () => ({
     if (!trimmed || trimmed === "https://github.com") return undefined;
     return `${trimmed}/api/v3`;
   },
+  adoptConfigSourceToken,
 }));
 
 // Mock http-client
@@ -1552,6 +1555,12 @@ describe("Enhanced Gitea Operations", () => {
         // With the config, a sync of many repositories lists the source once.
         expect(asked.config).toBe(config);
         expect(privacyPatches()).toHaveLength(1);
+      });
+
+      test("applies a token saved in the configuration before it pulls", async () => {
+        adoptConfigSourceToken.mockClear();
+        await syncGiteaRepoEnhanced({ config, repository: repo() }, deps());
+        expect(adoptConfigSourceToken).toHaveBeenCalledWith("user123", "github-token");
       });
 
       describe("a mirror that still pulls with a token the user replaced", () => {
