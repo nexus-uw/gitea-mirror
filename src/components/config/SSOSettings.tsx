@@ -485,7 +485,6 @@ export function SSOSettings() {
                       <Label htmlFor="clientSecret">Client Secret</Label>
                       <NoAutofillInput
                         id="clientSecret"
-                        type="password"
                         placeholder={editingProvider ? "Leave blank to keep the current secret" : ""}
                         value={providerForm.clientSecret}
                         onChange={e => setProviderForm(prev => ({ ...prev, clientSecret: e.target.value }))}

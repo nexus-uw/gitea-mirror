@@ -1,38 +1,41 @@
 import { describe, expect, test } from "bun:test";
-import { runsIsolated } from "@/tests/isolated";
-import { isUserFieldEdit } from "./NoAutofillInput";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NoAutofillInput, noPasswordManagerProps } from "./NoAutofillInput";
 
-// The DOM checks assign window and document. Bun runs every test file in
-// one process, so those checks run in a child where that cannot leak.
-const isChild = runsIsolated(import.meta.path);
+describe("NoAutofillInput", () => {
+  test("a token is masked text, not a password field", () => {
+    const html = renderToStaticMarkup(
+      createElement(NoAutofillInput, {
+        id: "gitea-token",
+        name: "token",
+        value: "",
+        onChange: () => {},
+      })
+    );
 
-function eventWith(inputType?: string): Event {
-  return { inputType } as unknown as Event;
-}
-
-describe("isUserFieldEdit", () => {
-  test("typing, paste, drop, cut and undo count as the user", () => {
-    for (const inputType of [
-      "insertText",
-      "insertCompositionText",
-      "insertFromPaste",
-      "insertFromDrop",
-      "deleteContentBackward",
-      "deleteByCut",
-      "historyUndo",
-      "historyRedo",
-    ]) {
-      expect(isUserFieldEdit(eventWith(inputType))).toBe(true);
-    }
+    expect(html).toContain('type="text"');
+    expect(html).not.toContain("password");
+    expect(html).toContain("-webkit-text-security:disc");
+    expect(html.toLowerCase()).toContain('autocomplete="off"');
+    expect(html.toLowerCase()).toContain('autocorrect="off"');
+    expect(html.toLowerCase()).toContain('spellcheck="false"');
+    expect(html).toContain('data-1p-ignore="true"');
+    expect(html).toContain('data-op-ignore="true"');
+    expect(html).toContain('data-lpignore="true"');
+    expect(html).toContain('data-bwignore="true"');
+    expect(html).toContain('data-protonpass-ignore="true"');
+    expect(html).toContain('data-form-type="other"');
+    expect(html).toContain("Show value");
   });
 
-  test("autofill and a plain input event do not count as the user", () => {
-    expect(isUserFieldEdit(eventWith("insertReplacementText"))).toBe(false);
-    expect(isUserFieldEdit(eventWith(""))).toBe(false);
-    expect(isUserFieldEdit(eventWith(undefined))).toBe(false);
+  test("the username beside a token gets the same ignore hints", () => {
+    expect(noPasswordManagerProps.autoComplete).toBe("off");
+    expect(noPasswordManagerProps.autoCorrect).toBe("off");
+    expect(noPasswordManagerProps.spellCheck).toBe(false);
+    expect(noPasswordManagerProps["data-1p-ignore"]).toBe("true");
+    expect(noPasswordManagerProps["data-lpignore"]).toBe("true");
+    expect(noPasswordManagerProps["data-bwignore"]).toBe("true");
+    expect(noPasswordManagerProps["data-form-type"]).toBe("other");
   });
 });
-
-if (isChild) {
-  await import("./no-autofill-input-dom");
-}

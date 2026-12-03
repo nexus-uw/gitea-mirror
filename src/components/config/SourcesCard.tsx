@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "../ui/input";
-import { NoAutofillInput } from "./NoAutofillInput";
+import { NoAutofillInput, noPasswordManagerProps } from "./NoAutofillInput";
 import { Label } from "../ui/label";
 import {
   Dialog,
@@ -576,10 +576,10 @@ export function SourcesCard({ sources, onRefresh, importAction, matchHeight = fa
               >
                 Username
               </Label>
-              <NoAutofillInput
+              <Input
                 id="source-username"
                 name="username"
-                type="text"
+                {...noPasswordManagerProps}
                 value={editor.username}
                 onChange={handleFieldChange}
                 placeholder={providerMeta.usernamePlaceholder}
@@ -622,7 +622,6 @@ export function SourcesCard({ sources, onRefresh, importAction, matchHeight = fa
               <NoAutofillInput
                 id="source-token"
                 name="token"
-                type="password"
                 value={editor.token}
                 onChange={handleFieldChange}
                 placeholder={
